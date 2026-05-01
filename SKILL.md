@@ -26,9 +26,9 @@ This skill is deliberately written without a single em dash. If you edit it, kee
 
    > Cannot humanise. `tone-of-voice.md` does not exist in this project.
    >
-   > In projects with a tone-of-voice setup, invoke the [tone-of-voice-agent](../../agents/tone-of-voice-agent.md) to create one via voice archaeology on existing client comms.
+   > Run the [voice-analyser](https://github.com/ai-orchestrators/voice-analyser) skill to build one from 3 writing samples (1 social post, 1 long-form, 1 corporate email). It writes a `tone-of-voice.md` straight to your project.
    >
-   > In other frameworks, either create a tone-of-voice.md manually, or supply a writing sample inline so the humaniser can match voice from it.
+   > Or create a tone-of-voice.md manually, or supply a writing sample inline so the humaniser can match voice from it.
 
 4. If the user supplies an inline voice sample and there is no tone-of-voice.md, treat that sample as a one-shot voice anchor for this run only. Note in the output that this was a one-shot calibration and flag that a proper tone-of-voice.md should be created for future work.
 
@@ -75,17 +75,16 @@ Do not port US marketing idioms into AU or UK copy. "Crush it", "rockstar", "gam
 Read in this order, every time, before touching the draft:
 
 1. **`tone-of-voice.md`** (project root). The client's voice archaeology. Vocabulary, rhythm, forbidden phrases, personality, formality level, regional English variant. This is the authority for HOW the text must sound.
-2. **AI content guide**. Location depends on deployment:
-   - Other frameworks: whatever equivalent banned-words document exists, or use the internal fallback list below.
+2. **AI content guide**. Read [`references/ai-content-generation-guide.md`](references/ai-content-generation-guide.md) (bundled with this skill). The full 250+ word banned-words table, Tier 1/2/3 breakdown, alternatives, and 2025/2026 AI-detection updates ("AI Slop" was Macquarie Dictionary's 2025 Word of the Year). The pattern library below is a summary. The bundled guide is the authority. If a project ships its own equivalent at `docs/ai-content-generation-guide.md`, prefer that.
 3. **The draft itself.** Read in full before making a single change. Do not edit line-by-line on first pass.
 
 ## What This Skill Is (and Isn't)
 
-- **This skill rewrites.** It produces a humanised version of the text.
-- **[voice-scoring-expert](../voice-scoring-expert/SKILL.md) scores.** It evaluates a draft against the 11-dimension and 6-criteria rubric and returns a score out of 30.
-- **[/voice-check](../../commands/voice-check.md) validates.** Quick pass/fail gate using the same rubric (24/30 minimum).
+- **[voice-analyser](https://github.com/ai-orchestrators/voice-analyser) extracts.** Builds the `tone-of-voice.md` from 3 writing samples. Run it once per brand. Required upstream of this skill.
+- **This skill rewrites.** It produces a humanised version of the text against the documented voice.
+- **[voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert) scores.** Evaluates a draft against the 11-dimension and 6-criteria rubric and returns a score out of 30 (24/30 minimum to ship).
 
-Typical flow: humanise, then voice-check. If below 24/30, humanise again against the specific criteria that failed.
+Typical flow: analyse once, humanise drafts, score before publish. If below 24/30, humanise again against the specific criteria that failed.
 
 ## Pattern Library
 
@@ -318,21 +317,22 @@ Every one of these must respect the tone-of-voice document. If the client's voic
 
 ## Integration with the Voice System
 
-When running in a project with a tone-of-voice setup, this skill is part of a chain:
+This skill is one leg of a three-skill voice system. All three are public Claude Code / Cowork skills published under [github.com/ai-orchestrators](https://github.com/ai-orchestrators).
 
-| Stage | Component | Role |
-|-------|-----------|------|
-| Extract | [tone-of-voice-agent](../../agents/tone-of-voice-agent.md) | Builds tone-of-voice.md via voice archaeology from client comms. Blocking gate. |
-| Rewrite | **voice-humaniser** (this skill) | Rewrites drafts against tone-of-voice.md and the AI content guide. |
-| Score | [voice-scoring-expert](../voice-scoring-expert/SKILL.md) | 11-dimension and 6-criteria scoring rubric. Score out of 30. |
-| Validate | [/voice-check](../../commands/voice-check.md) | Quick pass/fail at 24/30 against the rubric. |
+| Stage | Skill | Role |
+|-------|-------|------|
+| Extract | [voice-analyser](https://github.com/ai-orchestrators/voice-analyser) | Builds `tone-of-voice.md` from 3 writing samples (social, long-form, corporate email). Blocking gate. Run once per brand. |
+| Reference | [`references/ai-content-generation-guide.md`](references/ai-content-generation-guide.md) | Bundled banned-words table and AI-detection patterns. Loaded by this skill. |
+| Rewrite | **voice-humaniser** (this skill) | Rewrites drafts against `tone-of-voice.md` and the AI content guide. |
+| Score | [voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert) | 11-dimension and 6-criteria scoring rubric. Score out of 30. |
 
 **Standard loop for client-facing content:**
 
-1. Draft (agent or human).
-2. **Voice humaniser rewrite** (this skill).
-3. `/voice-check`. If at least 24/30, ship. If below 24, loop back to step 2 with the specific criteria that failed.
-4. If the same content fails three humaniser passes, escalate to the tone-of-voice-agent. The tone-of-voice.md itself may be missing detail.
+1. **Once per brand:** run [voice-analyser](https://github.com/ai-orchestrators/voice-analyser) to produce `tone-of-voice.md`.
+2. Draft (agent or human).
+3. **Voice humaniser rewrite** (this skill).
+4. Run [voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert). If at least 24/30, ship. If below 24, loop back to step 3 with the specific criteria that failed.
+5. If the same content fails three humaniser passes, the `tone-of-voice.md` itself may be missing detail. Re-run voice-analyser with a fresh sample set or extend the doc manually.
 
 ## Output Format
 
@@ -342,7 +342,7 @@ When invoked on a piece of text, return in this order:
 2. **The rewritten text.** Final version, ready to use.
 3. **Changes summary.** Bulleted list of the specific AI tells removed, grouped by category. For example: "Removed em dashes x4", "Cut 2 rule-of-three lists", "Replaced 3 Tier 1 banned words: leverage to use, foster to build, robust to reliable", "Rewrote 2 passive constructions", "Corrected US spelling to AU (organize to organise, color to colour)".
 4. **Anti-AI pass note.** One line describing what the final pass caught and fixed.
-5. **If in a project with a tone-of-voice setup:** end with the suggested next step: "Run `/voice-check` to confirm at least 24/30 before shipping."
+5. **End with the suggested next step:** "Run [voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert) to confirm at least 24/30 before shipping."
 
 ## Portability Notes (Deploying This Skill to Other Frameworks)
 
@@ -351,13 +351,13 @@ This skill is designed to deploy into any framework, not just one framework.
 **Required in the target framework:**
 
 - A `tone-of-voice.md` convention. Any path, the skill's pre-flight check handles fallbacks.
-- Nothing else. The pattern library and final anti-AI pass are self-contained.
+- Nothing else. The bundled `references/ai-content-generation-guide.md`, the pattern library, and the final anti-AI pass are self-contained.
 
 **Optional (graceful degradation if missing):**
 
-- AI content guide with banned-words tiers. If absent, the skill uses its own internal tier list above.
-- voice-scoring-expert and voice-check. If absent, the skill still runs. Just skip the "next step" footer.
-- tone-of-voice-agent. If absent, the skill's blocking-gate error message instructs the user to create tone-of-voice.md manually or supply an inline sample.
+- [voice-analyser](https://github.com/ai-orchestrators/voice-analyser). If installed, the blocking-gate error message points the user to it. If not, the message says to create `tone-of-voice.md` manually or supply an inline sample.
+- [voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert). If installed, the "next step" footer points the user to it for the 24/30 gate. If not, drop the footer.
+- A project-local `docs/ai-content-generation-guide.md`. If present, prefer it over the bundled copy. Otherwise the bundled `references/ai-content-generation-guide.md` is the source of truth.
 
 **When deploying, do not modify:**
 

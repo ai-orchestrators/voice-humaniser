@@ -8,7 +8,17 @@ AI-generated text has tells: em dashes, rule-of-three, sycophantic openers, "lev
 
 This skill is a **blocking gate**. It refuses to run without a `tone-of-voice.md` in the project, because "humanise" without a target voice just produces different AI slop. Once a voice doc is present, the skill detects the regional English variant (AU / UK / US), strips the AI patterns, and rewrites in the documented voice.
 
-Pairs with [voice-analyser](https://github.com/ai-orchestrators/voice-analyser), which builds the `tone-of-voice.md` from real writing samples.
+## How it pairs with the family
+
+This skill is one leg of a three-skill voice system:
+
+| Skill | What it does |
+|---|---|
+| [voice-analyser](https://github.com/ai-orchestrators/voice-analyser) | Extract: builds the `tone-of-voice.md` from 3 real writing samples |
+| **voice-humaniser** (this) | Rewrite: strips AI-writing tells and rewrites in the documented voice |
+| [voice-scoring-expert](https://github.com/ai-orchestrators/voice-scoring-expert) | Score: validates output against `tone-of-voice.md` before shipping (24/30 minimum) |
+
+Order of operations: **analyse once → humanise drafts → score before publish.**
 
 ## What it strips
 
@@ -75,6 +85,20 @@ Before first run, make sure a `tone-of-voice.md` exists. Build one with [voice-a
 ### Verify
 
 Paste any AI-drafted text and say "humanise this" or "remove AI tells". The skill should auto-trigger.
+
+## What's bundled
+
+### `references/ai-content-generation-guide.md`
+
+The full AI-content generation guide. ~650 lines covering:
+
+- Tier 1 banned words (the strongest AI tells: delve, tapestry, embark, realm, leverage, navigate, unlock, landscape, foster, robust, synergy, beacon, treasure trove)
+- Tier 2 banned words (transition words, intensifiers, adjectives, formulaic phrases)
+- Tier 3 contextual bans (combinations like "delving into the intricacies of")
+- 250+ word alternatives table
+- 2025/2026 AI-detection updates (AI Slop, slopper, glazing, etc.)
+
+This is the same guide bundled with [voice-analyser](https://github.com/ai-orchestrators/voice-analyser). The skill loads it automatically on every run.
 
 ## Trigger phrases
 
